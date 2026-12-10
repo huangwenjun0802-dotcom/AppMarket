@@ -1,0 +1,45 @@
+name: Build test APK
+
+on:
+  push:
+    branches: ["build/test-apk", "build/apk2"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Release APK (debug-signed, for testing)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 25 (Microsoft)
+        uses: actions/setup-java@v5
+        with:
+          distribution: "microsoft"
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build Release APK
+        shell: bash
+        run: ./gradlew :app:android:assembleRelease --stacktrace
+
+      - name: Collect APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find app/android/build/outputs/apk/release -name '*.apk' | head -n 1)
+          echo "APK=$APK"
+          cp "$APK" appmarket-test.apk
+          ls -lh appmarket-test.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: appmarket-test-apk
+          path: appmarket-test.apk
+          if-no-files-found: error
